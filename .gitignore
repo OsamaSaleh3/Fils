@@ -39,3 +39,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# release signing key (back it up somewhere safe; updates need the same key)
+credentials/
+
+# native build output of the local module
+modules/*/android/build/
+modules/*/android/.gradle/
+
+# local tool settings and notes
+.claude/
+AGENTS.md
+CLAUDE.md
