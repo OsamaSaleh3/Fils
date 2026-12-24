@@ -1,25 +1,80 @@
 {
   "expo": {
-    "name": "fils-tmp",
-    "slug": "fils-tmp",
+    "name": "Fils",
+    "slug": "fils",
+    "scheme": "fils",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
+    "backgroundColor": "#F6F5F2",
+    "platforms": [
+      "android"
+    ],
+    "extra": {
+      "supportsRTL": true,
+      "forcesRTL": true
     },
     "android": {
+      "package": "app.fils",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F4C3A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/IBMPlexSansArabic_400Regular.ttf",
+            "./assets/fonts/IBMPlexSansArabic_500Medium.ttf",
+            "./assets/fonts/IBMPlexSansArabic_600SemiBold.ttf",
+            "./assets/fonts/IBMPlexSansArabic_700Bold.ttf",
+            "./assets/fonts/IBMPlexMono_400Regular.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0F4C3A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140
+        }
+      ],
+      "expo-sharing",
+      "expo-background-task",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      "./plugins/withCmakeVersion",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "# WorkManager (background task) creates its Room database by reflection.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }\n"
+          }
+        }
+      ],
+      "./plugins/withReleaseSigning"
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }
