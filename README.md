@@ -29,14 +29,17 @@
 
 ## What it does
 
-- **Months that follow your salary.** A month starts on the day your salary arrives, not on the 1st. Before the first salary is recorded, it is the calendar month. You can go back to any earlier month and edit what's there.
+- **Months that follow your salary.** A month starts on the day your salary arrives, not on the 1st. Before the first salary is recorded, it is the calendar month. Pick any earlier month and home, budget and analytics all switch to it. Every entry can be edited, date included.
+- **Month-end summary.** When a new salary arrives, a card sums up the month that just ended: total spent, top categories, limits you went over, and what went into your goals.
 - **Reads bank SMS.** Messages from your bank are read automatically, in Arabic or English, and wait in a review list. Purchases, salary, CliQ transfers in and out, ATM withdrawals, refunds and deposits are told apart. Codes, ads and declined payments are ignored.
 - **Learns your merchants.** Name a merchant and pick its category once, and later purchases there are sorted on their own.
-- **Cash you can split.** ATM withdrawals and transfers to people become "uncategorized cash", which you can later spread across the categories it was really spent on.
+- **Cash in hand.** An ATM withdrawal isn't spending yet: it's money you still hold. Whenever you spend some of it, allocate that amount to a category, and it counts as an expense on that day.
+- **Search.** Find any entry by name, merchant, note or amount, filter by type, category and period, and see the totals, for example everything spent on fuel this year.
 - **Budgets per category.** Set a limit per category, get warned at 75, 90 or 100 percent, and see how much you can spend per day until the next salary.
 - **Commitments.** Monthly or weekly payments (rent, internet, subscriptions), with a reminder on the due day and overdue ones shown in red.
 - **Savings goals.** Goals can take a fixed amount from every salary automatically.
 - **Analytics.** Spending per month and per category, compared with the month before.
+- **Home screen widget.** What's left of this month's budget and how much you can spend per day, without opening the app.
 - **Your data stays yours.** Everything is stored on the phone. There are no accounts and no servers, and the app sends nothing anywhere. At the end of each salary month, a backup is written to a folder you choose: a `fils.db` you can restore, plus a CSV per table.
 
 ## Install
@@ -47,7 +50,7 @@
 
 Requires Android 7 or newer on a 64-bit (arm64) phone.
 
-To update, install the new APK over the old one. Your data stays.
+To update, install the new APK over the old one. Your data stays. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Build from source
 

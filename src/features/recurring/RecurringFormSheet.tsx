@@ -12,6 +12,7 @@ import { Button } from '@/ui/components/Button';
 import { Chip } from '@/ui/components/Chip';
 import { Segmented } from '@/ui/components/Segmented';
 import { SheetHeader } from '@/ui/components/SheetHeader';
+import { AmountField } from '@/features/amounts/AmountField';
 import { TextField } from '@/ui/components/TextField';
 import { colors, space } from '@/ui/theme';
 import { toast } from '@/ui/toast';
@@ -56,13 +57,11 @@ export function RecurringFormSheet() {
     <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
       <SheetHeader title="التزام جديد" />
       <TextField label="الاسم" value={name} onChangeText={setName} placeholder="قسط، اشتراك…" />
-      <TextField
+      <AmountField
         label="المبلغ (د.أ)"
         value={amount}
         onChangeText={setAmount}
-        keyboardType="decimal-pad"
         placeholder="0.000"
-        style={styles.ltr}
       />
       <View style={styles.block}>
         <AppText size={13} color={colors.muted}>
@@ -109,7 +108,6 @@ export function RecurringFormSheet() {
 
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.lg },
-  ltr: { textAlign: 'left' },
   block: { gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cycleLabel, dayLabel, daysText } from '../dates';
+import { cycleLabel, cycleLabelShort, dayLabel, daysText } from '../dates';
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day).getTime();
 const today = d(2026, 12, 20);
@@ -34,4 +34,18 @@ describe('daysText', () => {
     [5, '5 أيام'],
     [11, '11 يوم'],
   ])('%d → %s', (n, text) => expect(daysText(n)).toBe(text));
+});
+
+describe('cycleLabelShort', () => {
+  it('is day/month for a salary month', () => {
+    expect(
+      cycleLabelShort({ start: d(2026, 12, 23), end: d(2027, 1, 23), estimatedEnd: true }),
+    ).toBe('23/12 – 22/1');
+  });
+
+  it('is month/year for a calendar month', () => {
+    expect(
+      cycleLabelShort({ start: d(2026, 12, 1), end: d(2027, 1, 1), estimatedEnd: false }),
+    ).toBe('12/2026');
+  });
 });

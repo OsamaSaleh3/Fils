@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Category } from '@/db/schema';
@@ -11,6 +11,7 @@ import { Icon } from '@/ui/components/Icon';
 import { SheetHeader } from '@/ui/components/SheetHeader';
 import { TextField } from '@/ui/components/TextField';
 import { colors, space } from '@/ui/theme';
+import { confirmDelete } from '@/ui/dialog';
 import { toast } from '@/ui/toast';
 
 import { addCategory, deleteCategory, updateCategory } from './repository';
@@ -50,18 +51,15 @@ function CategoryForm({ all, category }: { all: Category[]; category?: Category 
 
   const remove = () => {
     if (!category) return;
-    Alert.alert(`حذف ${category.label}؟`, 'المصاريف والالتزامات اللي فيها بتنتقل لـ"أخرى".', [
-      { text: 'إلغاء', style: 'cancel' },
-      {
-        text: 'حذف',
-        style: 'destructive',
-        onPress: () => {
-          deleteCategory(category.id);
-          toast('انحذفت الفئة');
-          router.back();
-        },
+    confirmDelete(
+      `حذف ${category.label}؟`,
+      'المصاريف والالتزامات اللي فيها بتنتقل لـ"أخرى".',
+      () => {
+        deleteCategory(category.id);
+        toast('انحذفت الفئة');
+        router.back();
       },
-    ]);
+    );
   };
 
   return (

@@ -22,7 +22,9 @@ function subtitle(tx: Transaction, category: Category | undefined): string {
   const base =
     tx.type === 'income'
       ? `دخل · ${INCOME_KINDS.find((k) => k.id === tx.incomeKind)?.label ?? 'أخرى'}`
-      : (category?.label ?? 'أخرى');
+      : tx.categoryId === CASH_CATEGORY_ID
+        ? 'كاش بإيدك · بينحسب لما توزّعه'
+        : (category?.label ?? 'أخرى');
   return tx.note ? `${base} · ${tx.note}` : base;
 }
 
@@ -64,7 +66,7 @@ export const TransactionRow = memo(function TransactionRow({ tx, category, first
           signed={income}
           size={15}
           weight="600"
-          color={income ? colors.brandInk : colors.ink}
+          color={income ? colors.brandInk : cash ? colors.muted : colors.ink}
         />
       </Pressable>
     </View>

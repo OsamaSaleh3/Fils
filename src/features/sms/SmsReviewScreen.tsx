@@ -4,7 +4,6 @@ import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { formatFils } from '@/domain/money';
 import { startOfDay } from '@/domain/cycle';
 import { dayLabel, whenLabel } from '@/domain/dates';
 import { useCategories } from '@/features/categories/useCategories';
@@ -20,9 +19,7 @@ import { useMatchableExpenses, useMerchantRules, usePendingSms } from './queries
 import {
   applySmsRefund,
   ignoreSms,
-  importSmsAsCash,
   importSmsAsExpense,
-  importSmsAsIncome,
   importSmsExpenses,
   queueSms,
 } from './repository';
@@ -72,24 +69,18 @@ export function SmsReviewScreen() {
             applySmsRefund(id, action.expenseId);
             toast(`انشال ${action.name} من مصاريفك`);
             break;
-          case 'income': {
-            const { savedToGoalsFils } = importSmsAsIncome(id, {
-              name: action.name,
-              kind: action.kind,
+          case 'income':
+            router.push({
+              pathname: '/sms-import/[id]',
+              params: { id: String(id), type: 'income', name: action.name, kind: action.kind },
             });
-            toast(
-              action.kind === 'salary'
-                ? 'انسجل الراتب، والشهر الجديد بلّش' +
-                    (savedToGoalsFils ? `، وانحط ${formatFils(savedToGoalsFils)} بأهدافك` : '')
-                : 'انسجل الدخل',
-            );
             break;
-          }
-          case 'cash': {
-            const txId = importSmsAsCash(id, action.name);
-            router.push({ pathname: '/split/[id]', params: { id: String(txId) } });
+          case 'cash':
+            router.push({
+              pathname: '/sms-import/[id]',
+              params: { id: String(id), type: 'expense', name: action.name },
+            });
             break;
-          }
         }
       } catch (e) {
         console.error(e);

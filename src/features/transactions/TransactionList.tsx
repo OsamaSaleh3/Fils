@@ -3,7 +3,6 @@ import { useCallback, useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Transaction } from '@/db/schema';
-import type { Cycle } from '@/domain/cycle';
 import { dayLabel } from '@/domain/dates';
 import { groupByDay } from '@/domain/groupByDay';
 import { useCategories } from '@/features/categories/useCategories';
@@ -11,7 +10,6 @@ import { AppText } from '@/ui/components/AppText';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { colors, layout, space } from '@/ui/theme';
 
-import { useCycleTransactions } from './queries';
 import { TransactionRow } from './TransactionRow';
 
 type Item =
@@ -19,19 +17,20 @@ type Item =
   | { kind: 'tx'; key: string; tx: Transaction; first: boolean; last: boolean };
 
 interface Props {
-  cycle: Cycle;
+  rows: readonly Transaction[];
   today: number;
   header: ReactElement;
   emptyText?: string;
+  title?: string | null;
 }
 
 export function TransactionList({
-  cycle,
+  rows,
   today,
   header,
+  title = 'آخر المصاريف',
   emptyText = 'ما في مصاريف لسا. اكبس + وأضف أول مصروف.',
 }: Props) {
-  const rows = useCycleTransactions(cycle);
   const { byId } = useCategories();
 
   const items = useMemo<Item[]>(
@@ -75,9 +74,11 @@ export function TransactionList({
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
-          <AppText size={17} weight="600">
-            آخر المصاريف
-          </AppText>
+          {title ? (
+            <AppText size={17} weight="600">
+              {title}
+            </AppText>
+          ) : null}
           {items.length === 0 ? <EmptyState text={emptyText} /> : null}
         </View>
       }

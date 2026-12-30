@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { breakdown, percentChange } from '@/domain/analytics';
 import type { Cycle } from '@/domain/cycle';
 import { monthName } from '@/domain/dates';
 import { useCategories } from '@/features/categories/useCategories';
-import { useCycleHistory } from '@/features/cycle/useCurrentCycle';
+import { MonthSwitcher } from '@/features/cycle/MonthSwitcher';
+import { useCycleHistory, useViewedMonth } from '@/features/cycle/useCurrentCycle';
 import { AppText } from '@/ui/components/AppText';
 import { Money } from '@/ui/components/Money';
 import { ProgressBar } from '@/ui/components/ProgressBar';
@@ -21,11 +22,14 @@ const CHART_HEIGHT = 128;
 const mainMonth = (c: Cycle) => (c.start + c.end) / 2;
 
 export function AnalyticsScreen() {
-  const { cycles } = useCycleHistory(PERIODS);
+  const back = useViewedMonth((s) => s.back);
+  const setBack = useViewedMonth((s) => s.setBack);
+  const offset = Math.max(0, back - (PERIODS - 1));
+  const { cycles: history } = useCycleHistory(PERIODS + offset);
+  const cycles = useMemo(() => history.slice(0, PERIODS), [history]);
   const periods = usePeriods(cycles);
   const { byId } = useCategories();
-  const [picked, setPicked] = useState<number | null>(null);
-  const selected = picked ?? periods.length - 1;
+  const selected = PERIODS - 1 - (back - offset);
 
   const current = periods[selected];
   const previous = periods[selected - 1];
@@ -35,11 +39,12 @@ export function AnalyticsScreen() {
   if (!current) return null;
 
   const name = monthName(mainMonth(current.cycle));
-  const isNow = selected === periods.length - 1;
+  const isNow = back === 0;
   const up = change !== null && change > 0;
 
   return (
     <Screen title="التحليلات">
+      <MonthSwitcher />
       <View style={styles.card}>
         <View style={styles.headline}>
           <View style={styles.gapXs}>
@@ -70,7 +75,7 @@ export function AnalyticsScreen() {
           {periods.map((p, i) => (
             <Pressable
               key={p.cycle.start}
-              onPress={() => setPicked(i)}
+              onPress={() => setBack(offset + PERIODS - 1 - i)}
               accessibilityRole="button"
               accessibilityLabel={monthName(mainMonth(p.cycle))}
               style={styles.barSlot}
@@ -139,13 +144,20 @@ const styles = StyleSheet.create({
   list: { paddingTop: space.lg },
   headline: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     gap: space.md,
   },
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
-  delta: { paddingVertical: space.xs, paddingHorizontal: 10, borderRadius: 10 },
+  delta: {
+    flexShrink: 1,
+    maxWidth: '100%',
+    paddingVertical: space.xs,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
   chart: {
     flexDirection: 'row',
     direction: 'ltr',

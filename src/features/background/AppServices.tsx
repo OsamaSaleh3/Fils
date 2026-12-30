@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 
+import { updateWidget } from '@modules/fils-widget';
 import { onSmsQueued } from '@modules/sms-receiver';
+import { alertDecision, alertFlags } from '@/domain/budget';
 import { runDueBackup } from '@/features/backup/backup';
 import { useBudgets } from '@/features/budgets/queries';
 import {
@@ -61,6 +63,7 @@ export function AppServices() {
     <>
       <ReminderScheduler />
       <BudgetAlertNotifier />
+      <WidgetUpdater />
     </>
   );
 }
@@ -86,16 +89,28 @@ function ReminderScheduler() {
   return null;
 }
 
+function WidgetUpdater() {
+  const { spent, budget, cycle, ready } = useBudgets();
+  useEffect(() => {
+    if (ready) updateWidget(spent, budget, cycle.end);
+  }, [spent, budget, cycle.end, ready]);
+  return null;
+}
+
 function BudgetAlertNotifier() {
-  const { alert, cycle } = useBudgets();
+  const { alert, cycle, lines, ready } = useBudgets();
   const enabled = useSetting('notifyBudget') !== '0';
+  const flags = alertFlags(lines).join(',');
 
   useEffect(() => {
-    if (!alert || !enabled) return;
-    const id = `${cycle.start}|${alert}`;
-    if (getSetting('lastBudgetAlert') === id) return;
-    setSetting('lastBudgetAlert', id);
-    showNow('تنبيه الميزانية', alert).catch(console.error);
-  }, [alert, enabled, cycle.start]);
+    if (!ready || !enabled) return;
+    const { notify, store } = alertDecision(
+      getSetting('lastBudgetAlert'),
+      cycle.start,
+      flags ? flags.split(',') : [],
+    );
+    if (store !== getSetting('lastBudgetAlert')) setSetting('lastBudgetAlert', store);
+    if (notify && alert) showNow('تنبيه الميزانية', alert).catch(console.error);
+  }, [alert, enabled, cycle.start, flags, ready]);
   return null;
 }

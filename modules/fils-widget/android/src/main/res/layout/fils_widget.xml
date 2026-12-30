@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/fils_widget_bg"
+  android:clipToOutline="true"
+  android:layoutDirection="rtl"
+  android:orientation="vertical"
+  android:paddingStart="18dp"
+  android:paddingTop="14dp"
+  android:paddingEnd="18dp"
+  android:paddingBottom="14dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/fils_widget_label"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:shadowColor="#40000000"
+      android:shadowDy="1"
+      android:shadowRadius="2"
+      android:text="باقي من الميزانية"
+      android:textColor="#E6FFFFFF"
+      android:textDirection="rtl"
+      android:textSize="13sp" />
+
+    <TextView
+      android:id="@+id/fils_widget_days"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:background="@drawable/fils_widget_chip"
+      android:maxLines="1"
+      android:paddingStart="8dp"
+      android:paddingTop="2dp"
+      android:paddingEnd="8dp"
+      android:paddingBottom="2dp"
+      android:textColor="#F2FFFFFF"
+      android:textDirection="rtl"
+      android:textSize="11sp"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/fils_widget_amount"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:autoSizeMaxTextSize="40sp"
+    android:autoSizeMinTextSize="18sp"
+    android:autoSizeStepGranularity="1sp"
+    android:autoSizeTextType="uniform"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center_vertical|start"
+    android:maxLines="1"
+    android:minHeight="34dp"
+    android:shadowColor="#4D000000"
+    android:shadowDy="1"
+    android:shadowRadius="3"
+    android:text="—"
+    android:textColor="#FFFFFFFF"
+    android:textDirection="rtl"
+    android:textSize="32sp" />
+
+  <ProgressBar
+    android:id="@+id/fils_widget_progress"
+    style="@android:style/Widget.ProgressBar.Horizontal"
+    android:layout_width="match_parent"
+    android:layout_height="6dp"
+    android:layout_marginTop="4dp"
+    android:max="1000"
+    android:progress="0"
+    android:progressDrawable="@drawable/fils_widget_progress_ok" />
+
+  <ProgressBar
+    android:id="@+id/fils_widget_progress_over"
+    style="@android:style/Widget.ProgressBar.Horizontal"
+    android:layout_width="match_parent"
+    android:layout_height="6dp"
+    android:layout_marginTop="4dp"
+    android:max="1000"
+    android:progress="1000"
+    android:progressDrawable="@drawable/fils_widget_progress_over"
+    android:visibility="gone" />
+
+  <TextView
+    android:id="@+id/fils_widget_daily"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:ellipsize="end"
+    android:maxLines="2"
+    android:shadowColor="#40000000"
+    android:shadowDy="1"
+    android:shadowRadius="2"
+    android:text="افتح Fils مرة لتظهر الأرقام"
+    android:textColor="#FFF5C15C"
+    android:textDirection="rtl"
+    android:textSize="13sp" />
+</LinearLayout>

@@ -10,6 +10,8 @@ import {
   type BudgetLine,
 } from '@/domain/budget';
 import { daysLeft } from '@/domain/cycle';
+import { MonthSwitcher } from '@/features/cycle/MonthSwitcher';
+import { useViewedCycle } from '@/features/cycle/useCurrentCycle';
 import { GoalsSection } from '@/features/goals/GoalsSection';
 import { AppText } from '@/ui/components/AppText';
 import { Money } from '@/ui/components/Money';
@@ -18,7 +20,7 @@ import { Screen } from '@/ui/components/Screen';
 import { Section } from '@/ui/components/Section';
 import { colors, radius, space } from '@/ui/theme';
 
-import { useBudgets } from './queries';
+import { useBudgetsFor } from './queries';
 import { setAlertThreshold } from './repository';
 
 const BAR: Record<BudgetLine['status'], string> = {
@@ -29,11 +31,13 @@ const BAR: Record<BudgetLine['status'], string> = {
 };
 
 export function BudgetsScreen() {
-  const { lines, spent, budget, threshold, cycle, today } = useBudgets();
+  const { cycle: viewed, today, current } = useViewedCycle();
+  const { lines, spent, budget, threshold, cycle } = useBudgetsFor(viewed, today);
   const remaining = budget - spent;
 
   return (
     <Screen title="الميزانية">
+      <MonthSwitcher />
       <View style={styles.summary}>
         <AppText size={14} color={colors.muted}>
           الميزانية الكلية = مجموع حدود الفئات
@@ -51,7 +55,20 @@ export function BudgetsScreen() {
           color={remaining < 0 ? colors.danger : colors.brand}
         />
         <AppText size={13} color={colors.muted}>
-          {budget ? (
+          {budget && !current ? (
+            remaining >= 0 ? (
+              <>
+                {'وفّرت '}
+                <Money fils={remaining} size={13} weight="600" />
+                {' من ميزانية هذاك الشهر'}
+              </>
+            ) : (
+              <>
+                {'تجاوزت الميزانية بـ '}
+                <Money fils={-remaining} size={13} weight="600" />
+              </>
+            )
+          ) : budget ? (
             <>
               {'بتقدر تصرف '}
               <Money

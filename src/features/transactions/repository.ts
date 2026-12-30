@@ -1,10 +1,63 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { categories, recurring, transactions } from '@/db/schema';
-import { INCOME_KINDS, OTHER_CATEGORY_ID, type IncomeKind } from '@/domain/categories';
+import { categories, recurring, transactions, type Transaction } from '@/db/schema';
+import { cashChange, NotEnoughCashError, planCashAdjust, type CashTx } from '@/domain/cashAdjust';
+import {
+  CASH_CATEGORY_ID,
+  INCOME_KINDS,
+  OTHER_CATEGORY_ID,
+  type IncomeKind,
+} from '@/domain/categories';
 import type { Fils } from '@/domain/money';
 import { depositSalary, undoSalaryDeposits } from '@/features/goals/salary';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function settleCash(tx: Tx, before: Transaction, after: CashTx | null): void {
+  const change = cashChange(before, after);
+  if (change === 0) return;
+  const rows = tx
+    .select({ id: transactions.id, amountFils: transactions.amountFils, smsId: transactions.smsId })
+    .from(transactions)
+    .where(eq(transactions.categoryId, CASH_CATEGORY_ID))
+    .orderBy(asc(transactions.occurredAt), asc(transactions.id))
+    .all();
+  const plan = planCashAdjust(rows, change, before.smsId);
+  if (!plan.ok) throw new NotEnoughCashError(plan.available);
+  const now = Date.now();
+  for (const u of plan.updates) {
+    if (u.amountFils > 0) {
+      tx.update(transactions)
+        .set({ amountFils: u.amountFils, updatedAt: now })
+        .where(eq(transactions.id, u.id))
+        .run();
+    } else {
+      tx.delete(transactions).where(eq(transactions.id, u.id)).run();
+    }
+  }
+  if (plan.insert > 0) {
+    tx.insert(transactions)
+      .values({
+        type: 'expense',
+        amountFils: plan.insert,
+        categoryId: CASH_CATEGORY_ID,
+        name: before.name.split(' · ')[0] || 'كاش',
+        occurredAt: before.occurredAt,
+        source: before.smsId ? 'sms' : 'manual',
+        smsId: before.smsId,
+      })
+      .run();
+  }
+}
+
+function getTx(tx: Tx, id: number): Transaction {
+  const row = tx.select().from(transactions).where(eq(transactions.id, id)).get();
+  if (!row) throw new Error(`Unknown transaction: ${id}`);
+  return row;
+}
 
 export type Repeat = 'none' | 'monthly' | 'weekly';
 
@@ -117,18 +170,22 @@ export interface TransactionPatch {
   note?: string;
   name?: string;
   amountFils?: Fils;
+  occurredAt?: number;
 }
 
 export function updateTransaction(id: number, patch: TransactionPatch): void {
   if (patch.amountFils !== undefined) assertPositive(patch.amountFils);
   if (patch.name !== undefined && !patch.name.trim()) throw new Error('Name cannot be empty');
+  if (patch.occurredAt !== undefined && patch.occurredAt > Date.now() + DAY_MS)
+    throw new Error('Date in the future');
   db.transaction((tx) => {
-    const before = tx.select().from(transactions).where(eq(transactions.id, id)).get();
+    const before = getTx(tx, id);
+    settleCash(tx, before, { ...before, ...patch });
     tx.update(transactions)
       .set({ ...patch, updatedAt: Date.now() })
       .where(eq(transactions.id, id))
       .run();
-    if (patch.incomeKind !== undefined && patch.incomeKind !== before?.incomeKind) {
+    if (patch.incomeKind !== undefined && patch.incomeKind !== before.incomeKind) {
       undoSalaryDeposits(tx, id);
       depositSalary(tx, id);
     }
@@ -137,6 +194,8 @@ export function updateTransaction(id: number, patch: TransactionPatch): void {
 
 export function changeTransactionType(id: number, type: 'expense' | 'income'): void {
   db.transaction((tx) => {
+    const before = getTx(tx, id);
+    settleCash(tx, before, { ...before, type });
     undoSalaryDeposits(tx, id);
     tx.update(transactions)
       .set(
@@ -151,7 +210,48 @@ export function changeTransactionType(id: number, type: 'expense' | 'income'): v
 
 export function deleteTransaction(id: number): void {
   db.transaction((tx) => {
+    const before = getTx(tx, id);
+    settleCash(tx, before, null);
     undoSalaryDeposits(tx, id);
     tx.delete(transactions).where(eq(transactions.id, id)).run();
+  });
+}
+
+export interface TransactionEdit {
+  type: 'expense' | 'income';
+  name: string;
+  amountFils: Fils;
+  categoryId: string | null;
+  incomeKind: IncomeKind | null;
+  note: string;
+  occurredAt: number;
+}
+
+export function editTransaction(id: number, e: TransactionEdit): void {
+  assertPositive(e.amountFils);
+  if (!e.name.trim()) throw new Error('Name cannot be empty');
+  if (e.occurredAt > Date.now() + DAY_MS) throw new Error('Date in the future');
+  db.transaction((tx) => {
+    const before = getTx(tx, id);
+    const kind =
+      e.type === 'income'
+        ? { type: e.type, categoryId: null, incomeKind: e.incomeKind ?? 'other' }
+        : { type: e.type, categoryId: e.categoryId ?? OTHER_CATEGORY_ID, incomeKind: null };
+    settleCash(tx, before, { ...before, type: kind.type, amountFils: e.amountFils });
+    tx.update(transactions)
+      .set({
+        ...kind,
+        name: e.name.trim(),
+        amountFils: e.amountFils,
+        note: e.note.trim(),
+        occurredAt: e.occurredAt,
+        updatedAt: Date.now(),
+      })
+      .where(eq(transactions.id, id))
+      .run();
+    if (before.type !== kind.type || before.incomeKind !== kind.incomeKind) {
+      undoSalaryDeposits(tx, id);
+      depositSalary(tx, id);
+    }
   });
 }

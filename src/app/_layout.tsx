@@ -12,6 +12,7 @@ import { BudgetsProvider } from '@/features/budgets/queries';
 import { CycleProvider } from '@/features/cycle/useCurrentCycle';
 import '@/features/background/task';
 import { colors, radius } from '@/ui/theme';
+import { DialogHost } from '@/ui/dialog';
 import { ToastHost } from '@/ui/toast';
 
 const sheetOptions = {
@@ -50,11 +51,13 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="sms" options={{ animation: 'slide_from_left' }} />
                 <Stack.Screen name="settings" options={{ animation: 'slide_from_left' }} />
+                <Stack.Screen name="search" options={{ animation: 'slide_from_left' }} />
                 <Stack.Screen name="add" options={sheetOptions} />
                 <Stack.Screen name="transaction/[id]" options={sheetOptions} />
                 <Stack.Screen name="sms-paste" options={sheetOptions} />
                 <Stack.Screen name="merchant" options={sheetOptions} />
                 <Stack.Screen name="split/[id]" options={sheetOptions} />
+                <Stack.Screen name="sms-import/[id]" options={sheetOptions} />
                 <Stack.Screen name="budget/[category]" options={sheetOptions} />
                 <Stack.Screen name="category/new" options={sheetOptions} />
                 <Stack.Screen name="category/[id]" options={sheetOptions} />
@@ -67,6 +70,7 @@ export default function RootLayout() {
             </BudgetsProvider>
           </CycleProvider>
           <ToastHost />
+          <DialogHost />
         </DatabaseProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -1,10 +1,11 @@
-import { and, eq, gte, lt, sql } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { sql } from 'drizzle-orm';
+import { useLiveQuery } from '@/db/live';
 import { useMemo } from 'react';
 
 import { db } from '@/db/client';
 import { transactions } from '@/db/schema';
 import type { Cycle } from '@/domain/cycle';
+import { spentInRange } from '@/features/budgets/queries';
 import type { Fils } from '@/domain/money';
 
 export interface Period {
@@ -34,13 +35,7 @@ export function usePeriods(cycles: readonly Cycle[]): Period[] {
         total: sql<number>`sum(${transactions.amountFils})`,
       })
       .from(transactions)
-      .where(
-        and(
-          eq(transactions.type, 'expense'),
-          gte(transactions.occurredAt, first),
-          lt(transactions.occurredAt, last),
-        ),
-      )
+      .where(spentInRange(first, last))
       .groupBy(bucket, transactions.categoryId),
     [key],
   );

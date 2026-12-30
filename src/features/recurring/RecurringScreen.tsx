@@ -73,7 +73,7 @@ export function RecurringScreen() {
         <View style={styles.empty}>
           <AppText size={14} color={colors.muted} style={styles.center}>
             {items.length
-              ? 'ما في التزامات بهاد التصنيف.'
+              ? 'ما في التزامات بهذا التصنيف.'
               : 'ضيف اشتراكاتك وأقساطك، وبنذكّرك قبل ما تستحق.'}
           </AppText>
         </View>

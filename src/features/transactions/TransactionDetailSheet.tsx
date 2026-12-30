@@ -1,12 +1,18 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Transaction } from '@/db/schema';
-import { CASH_CATEGORY_ID, INCOME_KINDS, type IncomeKind } from '@/domain/categories';
+import { NotEnoughCashError } from '@/domain/cashAdjust';
+import {
+  CASH_CATEGORY_ID,
+  INCOME_KINDS,
+  OTHER_CATEGORY_ID,
+  type IncomeKind,
+} from '@/domain/categories';
 import { startOfDay } from '@/domain/cycle';
-import { dayLabel } from '@/domain/dates';
+import { dayLabel, moveToDay } from '@/domain/dates';
 import { formatFils, parseAmount } from '@/domain/money';
 import { useCategories } from '@/features/categories/useCategories';
 import { AppText } from '@/ui/components/AppText';
@@ -15,18 +21,17 @@ import { Chip } from '@/ui/components/Chip';
 import { Icon } from '@/ui/components/Icon';
 import { Segmented } from '@/ui/components/Segmented';
 import { SheetHeader } from '@/ui/components/SheetHeader';
+import { AmountField } from '@/features/amounts/AmountField';
 import { TextField } from '@/ui/components/TextField';
+import { useSheetMaxHeight } from '@/ui/hooks/useSheetMaxHeight';
 import { useToday } from '@/ui/hooks/useToday';
 import { colors, monoFamily, radius, space } from '@/ui/theme';
+import { confirmDelete, showDialog, showError } from '@/ui/dialog';
 import { toast } from '@/ui/toast';
 
+import { DatePicker } from './DatePicker';
 import { useTransaction } from './queries';
-import {
-  changeTransactionType,
-  deleteTransaction,
-  updateTransaction,
-  type TransactionPatch,
-} from './repository';
+import { deleteTransaction, editTransaction } from './repository';
 
 const TYPES = [
   { id: 'expense', label: 'مصروف' },
@@ -39,103 +44,181 @@ export function TransactionDetailSheet({ id }: { id: number }) {
   return <DetailForm key={tx.id} tx={tx} />;
 }
 
+interface Draft {
+  type: 'expense' | 'income';
+  name: string;
+  amount: string;
+  categoryId: string | null;
+  incomeKind: IncomeKind | null;
+  note: string;
+  occurredAt: number;
+}
+
+function fromTransaction(tx: Transaction): Draft {
+  return {
+    type: tx.type,
+    name: tx.name,
+    amount: formatFils(tx.amountFils).replace(/,/g, ''),
+    categoryId: tx.categoryId,
+    incomeKind: (tx.incomeKind as IncomeKind | null) ?? null,
+    note: tx.note,
+    occurredAt: tx.occurredAt,
+  };
+}
+
+function isDirty(draft: Draft, tx: Transaction): boolean {
+  const saved = fromTransaction(tx);
+  return (Object.keys(saved) as (keyof Draft)[]).some((k) =>
+    k === 'name' || k === 'note' ? draft[k].trim() !== saved[k].trim() : draft[k] !== saved[k],
+  );
+}
+
 function DetailForm({ tx }: { tx: Transaction }) {
   const insets = useSafeAreaInsets();
+  const maxHeight = useSheetMaxHeight();
   const today = useToday();
   const { pickable } = useCategories();
+  const [draft, setDraft] = useState<Draft>(() => fromTransaction(tx));
+  const [picking, setPicking] = useState(false);
 
-  const [name, setName] = useState<string | null>(null);
-  const [amount, setAmount] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-
-  const income = tx.type === 'income';
+  const edit = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const income = draft.type === 'income';
   const cash = tx.categoryId === CASH_CATEGORY_ID;
+  const dirty = isDirty(draft, tx);
 
-  const save = (patch: TransactionPatch) => {
+  const latest = useRef({ draft, dirty, done: false });
+  useEffect(() => {
+    latest.current = { ...latest.current, draft, dirty };
+  });
+
+  const persist = (d: Draft): boolean => {
+    const amountFils = parseAmount(d.amount);
+    if (!amountFils) {
+      toast('المبلغ مش صحيح');
+      return false;
+    }
+    if (!d.name.trim()) {
+      toast('الاسم ما بصير يكون فاضي');
+      return false;
+    }
     try {
-      updateTransaction(tx.id, patch);
-    } catch {
-      toast('القيمة مش صحيحة');
+      editTransaction(tx.id, {
+        type: d.type,
+        name: d.name,
+        amountFils,
+        categoryId: d.categoryId,
+        incomeKind: d.incomeKind,
+        note: d.note,
+        occurredAt: d.occurredAt,
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof NotEnoughCashError) {
+        showError(
+          'الكاش ما بكفّي',
+          `الزيادة أكبر من الكاش اللي بإيدك. المتوفر: ${formatFils(e.available)} د.أ. ما انحفظ التعديل.`,
+        );
+        return false;
+      }
+      console.error(e);
+      toast('ما انحفظ، جرّب مرة ثانية');
+      return false;
     }
   };
 
-  const commitName = () => {
-    if (name === null) return;
-    if (name.trim() && name.trim() !== tx.name) save({ name: name.trim() });
-    setName(null);
-  };
-  const commitAmount = () => {
-    if (amount === null) return;
-    const fils = parseAmount(amount);
-    if (fils && fils !== tx.amountFils) save({ amountFils: fils });
-    else if (!fils) toast('المبلغ مش صحيح');
-    setAmount(null);
-  };
-  const commitNote = () => {
-    if (note === null) return;
-    if (note.trim() !== tx.note) save({ note: note.trim() });
-    setNote(null);
-  };
+  useEffect(
+    () => () => {
+      const { draft: pending, dirty: unsaved, done } = latest.current;
+      if (done || !unsaved) return;
+      showDialog({
+        title: 'في تعديلات ما انحفظت',
+        message: 'بدك تحفظها؟',
+        actions: [
+          { label: 'حفظ', tone: 'primary', onPress: () => persist(pending) && toast('انحفظ') },
+          { label: 'تجاهل', tone: 'secondary' },
+        ],
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
-  const close = () => {
-    commitName();
-    commitAmount();
-    commitNote();
+  const save = () => {
+    if (!persist(draft)) return;
+    latest.current.done = true;
     router.back();
+    toast('انحفظ');
   };
 
-  const confirmDelete = () =>
-    Alert.alert('حذف', `بدك تحذف "${tx.name}"؟`, [
-      { text: 'لا', style: 'cancel' },
-      {
-        text: 'احذف',
-        style: 'destructive',
-        onPress: () => {
-          deleteTransaction(tx.id);
-          router.back();
-          toast('انحذف');
-        },
-      },
-    ]);
+  const askDelete = () =>
+    confirmDelete('حذف', `بدك تحذف "${tx.name}"؟`, () => {
+      latest.current.done = true;
+      deleteTransaction(tx.id);
+      router.back();
+      toast('انحذف');
+    });
+
+  const pickDay = (year: number, month: number, day: number) => {
+    edit({ occurredAt: moveToDay(draft.occurredAt, year, month, day) });
+    setPicking(false);
+  };
 
   return (
-    <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
+    <ScrollView
+      style={[styles.scroll, { maxHeight }]}
+      contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}
+      keyboardShouldPersistTaps="handled"
+    >
       <SheetHeader title={income ? 'تفاصيل الدخل' : 'تفاصيل المصروف'} />
-      <AppText size={13} color={colors.muted} style={styles.meta}>
-        {dayLabel(startOfDay(tx.occurredAt), today)} ·{' '}
-        {tx.source === 'sms'
-          ? 'من رسالة بنك'
-          : tx.source === 'split'
-            ? 'من توزيع كاش'
-            : 'إدخال يدوي'}
-      </AppText>
+      <Pressable
+        onPress={() => setPicking((p) => !p)}
+        accessibilityRole="button"
+        accessibilityLabel="غيّر التاريخ"
+        style={styles.dateRow}
+      >
+        <Icon name="calendar" size={16} color={colors.brandInk} strokeWidth={2} />
+        <AppText size={13} weight="600" color={colors.brandInk}>
+          {dayLabel(startOfDay(draft.occurredAt), today)}
+        </AppText>
+        <AppText size={13} color={colors.muted} style={styles.shrink}>
+          {' · '}
+          {tx.source === 'sms'
+            ? 'من رسالة بنك'
+            : tx.source === 'split'
+              ? 'من توزيع كاش'
+              : 'إدخال يدوي'}
+        </AppText>
+      </Pressable>
+      {picking ? <DatePicker value={draft.occurredAt} max={today} onPick={pickDay} /> : null}
 
       {cash ? null : (
         <Segmented
           options={TYPES}
-          value={tx.type}
-          onChange={(type) => type !== tx.type && changeTransactionType(tx.id, type)}
+          value={draft.type}
+          onChange={(type) =>
+            edit(
+              type === 'income'
+                ? { type, incomeKind: draft.incomeKind ?? 'other' }
+                : { type, categoryId: draft.categoryId ?? OTHER_CATEGORY_ID },
+            )
+          }
         />
       )}
 
       <View style={styles.fieldsRow}>
-        <View style={styles.flex2}>
+        <View style={styles.nameField}>
           <TextField
             label="الاسم"
-            value={name ?? tx.name}
-            onChangeText={setName}
-            onEndEditing={commitName}
+            value={draft.name}
+            onChangeText={(name) => edit({ name })}
             maxLength={60}
           />
         </View>
-        <View style={styles.flex1}>
-          <TextField
+        <View style={styles.amountField}>
+          <AmountField
             label="المبلغ (د.أ)"
-            value={amount ?? formatFils(tx.amountFils).replace(/,/g, '')}
-            onChangeText={setAmount}
-            onEndEditing={commitAmount}
-            keyboardType="decimal-pad"
-            style={styles.amountInput}
+            value={draft.amount}
+            onChangeText={(amount) => edit({ amount })}
           />
         </View>
       </View>
@@ -152,8 +235,8 @@ function DetailForm({ tx }: { tx: Transaction }) {
                     key={k.id}
                     id={k.id}
                     label={k.label}
-                    selected={tx.incomeKind === k.id}
-                    onPress={(kind: IncomeKind) => save({ incomeKind: kind })}
+                    selected={draft.incomeKind === k.id}
+                    onPress={(incomeKind: IncomeKind) => edit({ incomeKind })}
                   />
                 ))
               : pickable.map((c) => (
@@ -161,8 +244,8 @@ function DetailForm({ tx }: { tx: Transaction }) {
                     key={c.id}
                     id={c.id}
                     label={c.label}
-                    selected={tx.categoryId === c.id}
-                    onPress={(categoryId) => save({ categoryId })}
+                    selected={draft.categoryId === c.id}
+                    onPress={(categoryId) => edit({ categoryId })}
                   />
                 ))}
           </View>
@@ -171,9 +254,8 @@ function DetailForm({ tx }: { tx: Transaction }) {
 
       <TextField
         label="ملاحظة"
-        value={note ?? tx.note}
-        onChangeText={setNote}
-        onEndEditing={commitNote}
+        value={draft.note}
+        onChangeText={(note) => edit({ note })}
         placeholder="أضف ملاحظة"
         maxLength={120}
       />
@@ -210,27 +292,36 @@ function DetailForm({ tx }: { tx: Transaction }) {
       ) : null}
 
       <View style={styles.actions}>
-        <Button label="حذف" variant="danger" onPress={confirmDelete} style={styles.flex1} />
-        <Button label="تم" onPress={close} style={styles.flex1} />
+        <Button label="حذف" variant="danger" onPress={askDelete} style={styles.flex1} />
+        <Button label="حفظ" onPress={save} disabled={!dirty} style={styles.flex1} />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0 },
   sheet: { paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.lg },
-  meta: { marginTop: -space.sm },
-  fieldsRow: { flexDirection: 'row', gap: space.sm },
+  shrink: { flexShrink: 1 },
+  nameField: { flexGrow: 2, flexShrink: 1, flexBasis: 180 },
+  amountField: { flexGrow: 1, flexShrink: 1, flexBasis: 110 },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
+  },
+  fieldsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   flex1: { flex: 1 },
-  flex2: { flex: 2 },
-  amountInput: { textAlign: 'left', fontVariant: ['tabular-nums'] },
   block: { gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   merchant: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: 14,
+    minHeight: 56,
+    paddingVertical: space.md,
     paddingHorizontal: space.lg,
     borderRadius: radius.lg,
     backgroundColor: colors.bg,

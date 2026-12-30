@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/db/live';
 
 import { db } from '@/db/client';
 import { merchantRules, smsMessages, transactions } from '@/db/schema';

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goalHint, goalProgress, suggestedMonthly } from '@/domain/goals';
@@ -13,6 +13,7 @@ import { SheetHeader } from '@/ui/components/SheetHeader';
 import { ToggleRow } from '@/ui/components/ToggleRow';
 import { useToday } from '@/ui/hooks/useToday';
 import { colors, radius, space } from '@/ui/theme';
+import { confirmDelete } from '@/ui/dialog';
 import { toast } from '@/ui/toast';
 
 import { useGoal } from './queries';
@@ -39,18 +40,11 @@ export function GoalSheet({ id }: { id: number }) {
   };
 
   const remove = () =>
-    Alert.alert('حذف الهدف؟', goal.name, [
-      { text: 'إلغاء', style: 'cancel' },
-      {
-        text: 'حذف',
-        style: 'destructive',
-        onPress: () => {
-          deleteGoal(goal.id);
-          toast('انحذف الهدف');
-          router.back();
-        },
-      },
-    ]);
+    confirmDelete('حذف الهدف؟', goal.name, () => {
+      deleteGoal(goal.id);
+      toast('انحذف الهدف');
+      router.back();
+    });
 
   return (
     <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>

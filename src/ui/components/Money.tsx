@@ -15,7 +15,17 @@ interface Props extends Omit<AppTextProps, 'children'> {
 
 export const Money = memo(function Money({ fils, signed = false, style, ...rest }: Props) {
   const text = signed ? formatSignedFils(fils) : formatFils(fils);
-  return <AppText {...rest} style={[styles.num, style]}>{`${LRI}${text}${PDI}`}</AppText>;
+  return (
+    <AppText
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.5}
+      {...rest}
+      style={[styles.num, style]}
+    >
+      {`${LRI}${text}${PDI}`}
+    </AppText>
+  );
 });
 
 const styles = StyleSheet.create({

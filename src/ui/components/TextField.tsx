@@ -3,18 +3,25 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, fontFamily, radius, space } from '../theme';
 import { AppText } from './AppText';
+import { numberInputStyle } from './numberInput';
 
 interface Props extends TextInputProps {
   label: string;
+  numeric?: boolean;
 }
 
-export const TextField = memo(function TextField({ label, style, ...rest }: Props) {
+export const TextField = memo(function TextField({ label, numeric, style, ...rest }: Props) {
   return (
     <View style={styles.wrap}>
       <AppText size={13} color={colors.muted}>
         {label}
       </AppText>
-      <TextInput placeholderTextColor={colors.disabled} {...rest} style={[styles.input, style]} />
+      <TextInput
+        placeholderTextColor={colors.disabled}
+        keyboardType={numeric ? 'decimal-pad' : undefined}
+        {...rest}
+        style={[styles.input, numeric && numberInputStyle, style]}
+      />
     </View>
   );
 });

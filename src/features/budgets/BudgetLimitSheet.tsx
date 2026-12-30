@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Category } from '@/db/schema';
 import { parseAmount } from '@/domain/money';
 import { useCategories } from '@/features/categories/useCategories';
-import { useCurrentCycle } from '@/features/cycle/useCurrentCycle';
+import { useViewedCycle } from '@/features/cycle/useCurrentCycle';
 import { AppText } from '@/ui/components/AppText';
 import { Button } from '@/ui/components/Button';
 import { Chip } from '@/ui/components/Chip';
 import { Money } from '@/ui/components/Money';
 import { SheetHeader } from '@/ui/components/SheetHeader';
-import { TextField } from '@/ui/components/TextField';
+import { AmountField } from '@/features/amounts/AmountField';
 import { colors, space } from '@/ui/theme';
 import { toast } from '@/ui/toast';
 
@@ -28,8 +28,8 @@ export function BudgetLimitSheet({ categoryId }: { categoryId: string }) {
 
 function LimitForm({ category }: { category: Category }) {
   const insets = useSafeAreaInsets();
-  const { cycle } = useCurrentCycle();
-  const spent = useCategorySpend(cycle).get(category.id) ?? 0;
+  const { cycle } = useViewedCycle();
+  const spent = useCategorySpend(cycle).spend.get(category.id) ?? 0;
   const [value, setValue] = useState(
     category.limitFils ? (category.limitFils / 1000).toFixed(3) : '',
   );
@@ -50,13 +50,11 @@ function LimitForm({ category }: { category: Category }) {
         <Money fils={spent} size={14} weight="600" color={colors.ink} />
         {` على ${category.label} هذا الشهر`}
       </AppText>
-      <TextField
+      <AmountField
         label="الحد الشهري بالدينار (0 = بدون حد)"
         value={value}
         onChangeText={setValue}
-        keyboardType="decimal-pad"
         placeholder="0.000"
-        style={styles.amount}
         onSubmitEditing={save}
       />
       <View style={styles.chips}>
@@ -82,6 +80,5 @@ function LimitForm({ category }: { category: Category }) {
 
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.lg },
-  amount: { textAlign: 'left' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

@@ -33,3 +33,7 @@ export function parseAmount(input: string): Fils | null {
 export function dinarsToFils(dinars: number): Fils {
   return Math.round(dinars * FILS_PER_DINAR);
 }
+
+export function acceptsAmountInput(text: string): boolean {
+  return !/[.٫][0-9٠-٩]{4,}/.test(text);
+}

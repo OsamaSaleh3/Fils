@@ -56,7 +56,7 @@ export const HomeNotices = memo(function HomeNotices() {
           <AppText size={14} style={styles.flex}>
             {'عندك '}
             <Money fils={cash.total} size={14} weight="600" />
-            {' كاش مش مصنّف'}
+            {' كاش بإيدك مش موزّع'}
           </AppText>
           <AppText size={13} weight="600" color={colors.brand}>
             وزّعه

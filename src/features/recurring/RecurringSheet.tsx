@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dueText, frequencyText } from '@/domain/recurring';
@@ -11,6 +11,7 @@ import { Money } from '@/ui/components/Money';
 import { SheetHeader } from '@/ui/components/SheetHeader';
 import { useToday } from '@/ui/hooks/useToday';
 import { colors, space } from '@/ui/theme';
+import { confirmDelete } from '@/ui/dialog';
 import { toast } from '@/ui/toast';
 
 import { useRecurring } from './queries';
@@ -30,18 +31,11 @@ export function RecurringSheet({ id }: { id: number }) {
   };
 
   const remove = () =>
-    Alert.alert('حذف الالتزام؟', 'الدفعات اللي سجلتها قبل بتضل بمصاريفك.', [
-      { text: 'إلغاء', style: 'cancel' },
-      {
-        text: 'حذف',
-        style: 'destructive',
-        onPress: () => {
-          deleteRecurring(item.id);
-          toast('انحذف الالتزام');
-          router.back();
-        },
-      },
-    ]);
+    confirmDelete('حذف الالتزام؟', 'الدفعات اللي سجلتها قبل بتظل بمصاريفك.', () => {
+      deleteRecurring(item.id);
+      toast('انحذف الالتزام');
+      router.back();
+    });
 
   return (
     <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>

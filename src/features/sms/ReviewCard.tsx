@@ -94,27 +94,28 @@ export const ReviewCard = memo(function ReviewCard({ item, when, onAction, onEdi
             {showRaw ? 'إخفاء الرسالة' : 'نص الرسالة'}
           </AppText>
         </Pressable>
-        <View style={styles.spacer} />
-        {item.secondary.label ? (
+        <View style={styles.buttons}>
+          {item.secondary.label ? (
+            <Pressable
+              onPress={() => onAction(item, item.secondary.action)}
+              style={styles.secondary}
+              accessibilityRole="button"
+            >
+              <AppText size={13} color={colors.muted}>
+                {item.secondary.label}
+              </AppText>
+            </Pressable>
+          ) : null}
           <Pressable
-            onPress={() => onAction(item, item.secondary.action)}
-            style={styles.secondary}
+            onPress={() => onAction(item, item.primary.action)}
+            style={[styles.primary, { backgroundColor: primary.bg }]}
             accessibilityRole="button"
           >
-            <AppText size={13} color={colors.muted}>
-              {item.secondary.label}
+            <AppText size={13} weight="600" color={primary.ink}>
+              {item.primary.label}
             </AppText>
           </Pressable>
-        ) : null}
-        <Pressable
-          onPress={() => onAction(item, item.primary.action)}
-          style={[styles.primary, { backgroundColor: primary.bg }]}
-          accessibilityRole="button"
-        >
-          <AppText size={13} weight="600" color={primary.ink}>
-            {item.primary.label}
-          </AppText>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -140,11 +141,26 @@ const styles = StyleSheet.create({
     fontFamily: monoFamily,
     lineHeight: 20,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
-  spacer: { flex: 1 },
-  secondary: { height: 36, paddingHorizontal: space.md, justifyContent: 'center' },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.sm,
+    rowGap: space.xs,
+    minHeight: 36,
+  },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginStart: 'auto',
+    flexShrink: 1,
+  },
+  secondary: { minHeight: 36, paddingHorizontal: space.md, justifyContent: 'center' },
   primary: {
-    height: 36,
+    minHeight: 36,
+    flexShrink: 1,
+    paddingVertical: space.xs,
     paddingHorizontal: space.lg,
     borderRadius: 18,
     justifyContent: 'center',

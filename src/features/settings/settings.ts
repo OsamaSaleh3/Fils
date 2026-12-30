@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/db/live';
 
 import { db } from '@/db/client';
 import { settings } from '@/db/schema';
@@ -12,7 +12,8 @@ export type SettingKey =
   | 'backupCycle'
   | 'notifyRecurring'
   | 'notifyBudget'
-  | 'lastBudgetAlert';
+  | 'lastBudgetAlert'
+  | 'monthEndSeen';
 
 export function useSetting(key: SettingKey): string | undefined {
   const { data } = useLiveQuery(db.select().from(settings).where(eq(settings.key, key)), [key]);

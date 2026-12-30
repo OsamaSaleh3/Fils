@@ -1,8 +1,9 @@
 import { and, gte, lt, sql } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/db/live';
 
 import { db } from '@/db/client';
 import { transactions } from '@/db/schema';
+import { CASH_CATEGORY_ID } from '@/domain/categories';
 import type { Cycle } from '@/domain/cycle';
 import type { Fils } from '@/domain/money';
 import { useBudgets } from '@/features/budgets/queries';
@@ -17,7 +18,7 @@ export function useCycleSummary(cycle: Cycle): CycleSummary {
   const { data: totals } = useLiveQuery(
     db
       .select({
-        spent: sql<number>`coalesce(sum(case when ${transactions.type} = 'expense' then ${transactions.amountFils} end), 0)`,
+        spent: sql<number>`coalesce(sum(case when ${transactions.type} = 'expense' and ${transactions.categoryId} <> ${CASH_CATEGORY_ID} then ${transactions.amountFils} end), 0)`,
         income: sql<number>`coalesce(sum(case when ${transactions.type} = 'income' then ${transactions.amountFils} end), 0)`,
       })
       .from(transactions)

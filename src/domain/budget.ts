@@ -69,3 +69,29 @@ export function budgetAlert(lines: readonly BudgetLine[]): string | null {
 export function dailyAllowance(remainingFils: Fils, daysLeft: number): Fils {
   return Math.max(0, Math.floor(remainingFils / Math.max(1, daysLeft)));
 }
+
+export function alertFlags(lines: readonly BudgetLine[]): string[] {
+  return lines
+    .filter((l) => l.status === 'near' || l.status === 'over')
+    .map((l) => `${l.categoryId}:${l.status}`)
+    .sort();
+}
+
+const FLAG = /^[^:|,]+:(near|over)$/;
+
+export function alertDecision(
+  stored: string | undefined,
+  cycleStart: number,
+  flags: readonly string[],
+): { notify: boolean; store: string } {
+  const [storedCycle, storedFlags = ''] = (stored ?? '').split('|');
+  const sameCycle = storedCycle === String(cycleStart);
+  const legacy =
+    sameCycle && storedFlags !== '' && !storedFlags.split(',').every((f) => FLAG.test(f));
+  const seen = new Set(
+    sameCycle && !legacy ? storedFlags.split(',').filter(Boolean) : legacy ? flags : [],
+  );
+  const notify = flags.some((f) => !seen.has(f));
+  const all = [...new Set([...seen, ...flags])].sort();
+  return { notify, store: `${cycleStart}|${all.join(',')}` };
+}

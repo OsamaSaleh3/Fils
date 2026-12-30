@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { startOfDay } from '@/domain/cycle';
 import { dayLabel } from '@/domain/dates';
@@ -28,6 +28,7 @@ import { Section } from '@/ui/components/Section';
 import { ToggleRow } from '@/ui/components/ToggleRow';
 import { useToday } from '@/ui/hooks/useToday';
 import { colors, layout, radius, space } from '@/ui/theme';
+import { confirmDelete } from '@/ui/dialog';
 import { toast } from '@/ui/toast';
 
 import { setSetting, useSetting } from './settings';
@@ -109,7 +110,7 @@ function SmsSection() {
       </View>
       {on ? (
         <Button
-          label={busy ? 'عم نقرأ…' : `استيراد رسائل آخر ${INBOX_DAYS} يوم`}
+          label={busy ? 'جاري القراءة…' : `استيراد رسائل آخر ${INBOX_DAYS} يوم`}
           variant="soft"
           disabled={busy}
           onPress={importRecent}
@@ -141,26 +142,18 @@ function BackupSection() {
   };
 
   const restore = () =>
-    Alert.alert(
+    confirmDelete(
       'استرجاع من نسخة؟',
       'كل البيانات الحالية بتنمسح وبتنحط مكانها بيانات النسخة. اختار ملف fils.db من مجلد النسخة.',
-      [
-        { text: 'إلغاء', style: 'cancel' },
-        {
-          text: 'استرجاع',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              if (await restoreFromPickedFile()) toast('رجعت البيانات من النسخة');
-            } catch (e) {
-              console.error(e);
-              toast(
-                e instanceof NotABackupError ? 'هاد الملف مش نسخة من Fils' : 'ما زبط الاسترجاع',
-              );
-            }
-          },
-        },
-      ],
+      async () => {
+        try {
+          if (await restoreFromPickedFile()) toast('رجعت البيانات من النسخة');
+        } catch (e) {
+          console.error(e);
+          toast(e instanceof NotABackupError ? 'هذا الملف مش نسخة من Fils' : 'ما زبط الاسترجاع');
+        }
+      },
+      'استرجاع',
     );
 
   return (
@@ -191,7 +184,7 @@ function BackupSection() {
       />
       {folder ? (
         <Button
-          label={busy ? 'عم ننسخ…' : 'انسخ هلق'}
+          label={busy ? 'جاري النسخ…' : 'انسخ'}
           variant="dark"
           disabled={busy}
           onPress={() => run('انحفظت النسخة', () => backupNow())}
@@ -237,32 +230,26 @@ function NotificationsSection() {
 
 function EraseSection() {
   const erase = () =>
-    Alert.alert(
+    confirmDelete(
       'مسح كل البيانات؟',
       'كل المصاريف والدخل والرسائل والالتزامات والأهداف والفئات اللي ضفتها بتنمسح، وما بترجع إلا من نسخة احتياطية.',
-      [
-        { text: 'إلغاء', style: 'cancel' },
-        {
-          text: 'امسح كل شي',
-          style: 'destructive',
-          onPress: () => {
-            try {
-              eraseAllData();
-              toast('انمسحت البيانات، بلّش من جديد');
-              router.navigate('/');
-            } catch (e) {
-              console.error(e);
-              toast('ما زبط المسح');
-            }
-          },
-        },
-      ],
+      () => {
+        try {
+          eraseAllData();
+          toast('انمسحت البيانات، بلّش من جديد');
+          router.navigate('/');
+        } catch (e) {
+          console.error(e);
+          toast('ما زبط المسح');
+        }
+      },
+      'امسح كل شي',
     );
 
   return (
     <Section title="البيانات">
       <AppText size={13} color={colors.muted}>
-        إذا بدك تبلّش من الصفر. اعمل نسخة احتياطية قبل إذا ممكن تحتاج البيانات.
+        إذا بدك تبلّش من الصفر، اعمل نسخة احتياطية قبلها. ممكن تحتاجها بعدين.
       </AppText>
       <Button label="مسح كل البيانات" variant="danger" onPress={erase} />
     </Section>

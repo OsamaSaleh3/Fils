@@ -38,6 +38,14 @@ export function cycleLabel(cycle: Cycle): string {
   return `${start.getDate()} ${monthName(cycle.start)} – ${last.getDate()} ${monthName(last.getTime())}`;
 }
 
+export function cycleLabelShort(cycle: Cycle): string {
+  const start = new Date(cycle.start);
+  if (start.getDate() === 1 && !cycle.estimatedEnd)
+    return `${start.getMonth() + 1}/${start.getFullYear()}`;
+  const last = new Date(cycle.end - 1);
+  return `${start.getDate()}/${start.getMonth() + 1} – ${last.getDate()}/${last.getMonth() + 1}`;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function dayLabel(dayStart: number, today: number): string {
@@ -67,4 +75,30 @@ export function daysText(n: number): string {
   if (n === 2) return 'يومين';
   if (n >= 3 && n <= 10) return `${n} أيام`;
   return `${n} يوم`;
+}
+
+export const WEEK_START = 6;
+
+export function monthGrid(year: number, month: number): (number | null)[][] {
+  const lead = (new Date(year, month, 1).getDay() - WEEK_START + 7) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array<null>(lead).fill(null)];
+  for (let d = 1; d <= days; d++) cells.push(d);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+export function moveToDay(ms: number, year: number, month: number, day: number): number {
+  const t = new Date(ms);
+  return new Date(
+    year,
+    month,
+    day,
+    t.getHours(),
+    t.getMinutes(),
+    t.getSeconds(),
+    t.getMilliseconds(),
+  ).getTime();
 }

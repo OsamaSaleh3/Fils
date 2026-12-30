@@ -4,9 +4,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { INCOME_KINDS, type IncomeKind } from '@/domain/categories';
+import { startOfDay, type Cycle } from '@/domain/cycle';
+import { dayLabel } from '@/domain/dates';
 import { displayAmount, keypadFils, pressKey, type KeypadKey } from '@/domain/keypad';
 import { formatFils } from '@/domain/money';
 import { categoryIcon, useCategories } from '@/features/categories/useCategories';
+import { useViewedCycle } from '@/features/cycle/useCurrentCycle';
 import { AppText } from '@/ui/components/AppText';
 import { Button } from '@/ui/components/Button';
 import { Chip } from '@/ui/components/Chip';
@@ -17,10 +20,11 @@ import { TextField } from '@/ui/components/TextField';
 import { colors, space } from '@/ui/theme';
 import { toast } from '@/ui/toast';
 
+import { DatePicker } from './DatePicker';
 import { addExpense, addIncome, type Repeat } from './repository';
 
 type Mode = 'expense' | 'income';
-type Day = 'today' | 'yesterday';
+type Day = 'today' | 'yesterday' | 'other';
 
 const MODES = [
   { id: 'expense', label: 'مصروف' },
@@ -31,6 +35,11 @@ const DAYS = [
   { id: 'today', label: 'اليوم' },
   { id: 'yesterday', label: 'أمس' },
 ] as const;
+
+function defaultPastDay(cycle: Cycle): number {
+  const lastDay = new Date(cycle.end - DAY_MS);
+  return new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(), 12).getTime();
+}
 
 const REPEATS = [
   { id: 'none', label: 'بدون تكرار' },
@@ -51,7 +60,10 @@ export function AddTransactionSheet() {
   const [categoryId, setCategoryId] = useState('rest');
   const [incomeKind, setIncomeKind] = useState<IncomeKind>('salary');
   const [note, setNote] = useState('');
-  const [day, setDay] = useState<Day>('today');
+  const { cycle, today, current } = useViewedCycle();
+  const [day, setDay] = useState<Day>(current ? 'today' : 'other');
+  const [pickedAt, setPickedAt] = useState(() => Math.min(Date.now(), defaultPastDay(cycle)));
+  const [picking, setPicking] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>('none');
 
   const onKey = useCallback((k: KeypadKey) => setAmount((a) => pressKey(a, k)), []);
@@ -60,7 +72,7 @@ export function AddTransactionSheet() {
 
   const save = () => {
     if (!fils) return;
-    const occurredAt = Date.now() - (day === 'yesterday' ? DAY_MS : 0);
+    const occurredAt = day === 'other' ? pickedAt : Date.now() - (day === 'yesterday' ? DAY_MS : 0);
     try {
       if (isIncome) {
         const { savedToGoalsFils } = addIncome({
@@ -159,8 +171,28 @@ export function AddTransactionSheet() {
 
       <View style={styles.options}>
         {DAYS.map((d) => (
-          <Chip key={d.id} {...d} variant="outline" selected={day === d.id} onPress={setDay} />
+          <Chip
+            key={d.id}
+            {...d}
+            variant="outline"
+            selected={day === d.id}
+            onPress={(id) => {
+              setDay(id);
+              setPicking(false);
+            }}
+          />
         ))}
+        <Chip
+          id="other"
+          label={day === 'other' ? dayLabel(startOfDay(pickedAt), today) : 'تاريخ ثاني'}
+          icon="calendar"
+          variant="outline"
+          selected={day === 'other'}
+          onPress={() => {
+            setDay('other');
+            setPicking((p) => !p);
+          }}
+        />
         {isIncome
           ? null
           : REPEATS.map((r) => (
@@ -174,7 +206,18 @@ export function AddTransactionSheet() {
             ))}
       </View>
 
-      <Keypad onPress={onKey} />
+      {picking ? (
+        <DatePicker
+          value={pickedAt}
+          max={today}
+          onPick={(y, m, d) => {
+            setPickedAt(new Date(y, m, d, 12).getTime());
+            setPicking(false);
+          }}
+        />
+      ) : (
+        <Keypad onPress={onKey} />
+      )}
       <Button label="حفظ" onPress={save} disabled={!fils} />
     </View>
   );

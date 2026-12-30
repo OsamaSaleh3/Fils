@@ -2,10 +2,11 @@ import { and, eq, isNotNull, lt, sql } from 'drizzle-orm';
 
 import { db, type Tx } from '@/db/client';
 import { depositSalary } from '@/features/goals/salary';
-import type { IncomeResult } from '@/features/transactions/repository';
-import { smsMessages, transactions, type SmsMessage } from '@/db/schema';
+import { categories, smsMessages, transactions, type SmsMessage } from '@/db/schema';
 import { CASH_CATEGORY_ID, type IncomeKind } from '@/domain/categories';
+import type { Fils } from '@/domain/money';
 import { isTransaction, parseSms, smsFingerprint } from '@/domain/sms/parser';
+import { planSplit, type Allocation } from '@/domain/split';
 
 export interface IncomingSms {
   body: string;
@@ -95,58 +96,11 @@ export function importSmsExpenses(
   });
 }
 
-export function importSmsAsIncome(
-  smsId: number,
-  income: { name: string; kind: IncomeKind },
-): IncomeResult {
-  return db.transaction((tx) => {
-    const sms = getPending(tx, smsId);
-    const id = tx
-      .insert(transactions)
-      .values({
-        type: 'income',
-        amountFils: sms.amountFils,
-        incomeKind: income.kind,
-        name: income.name,
-        occurredAt: sms.receivedAt,
-        source: 'sms',
-        merchantRaw: sms.merchantRaw,
-        smsId: sms.id,
-      })
-      .returning({ id: transactions.id })
-      .get().id;
-    markImported(tx, sms.id);
-    return { id, savedToGoalsFils: depositSalary(tx, id) };
-  });
-}
-
 export function applySmsRefund(smsId: number, expenseId: number): void {
   db.transaction((tx) => {
     getPending(tx, smsId);
     tx.delete(transactions).where(eq(transactions.id, expenseId)).run();
     markImported(tx, smsId);
-  });
-}
-
-export function importSmsAsCash(smsId: number, name: string): number {
-  return db.transaction((tx) => {
-    const sms = getPending(tx, smsId);
-    const id = tx
-      .insert(transactions)
-      .values({
-        type: 'expense',
-        amountFils: sms.amountFils,
-        categoryId: CASH_CATEGORY_ID,
-        name,
-        occurredAt: sms.receivedAt,
-        source: 'sms',
-        merchantRaw: sms.merchantRaw,
-        smsId: sms.id,
-      })
-      .returning({ id: transactions.id })
-      .get().id;
-    markImported(tx, sms.id);
-    return id;
   });
 }
 
@@ -201,5 +155,81 @@ export function fixMisreadIncome(): number {
       fixed++;
     }
     return fixed;
+  });
+}
+
+export type SmsImportPlan =
+  | { type: 'income'; name: string; kind: IncomeKind }
+  | { type: 'expense'; name: string; allocations: readonly Allocation[] };
+
+export interface SmsImportResult {
+  remainderFils: Fils;
+  savedToGoalsFils: Fils;
+}
+
+export function importSmsWithPlan(smsId: number, plan: SmsImportPlan): SmsImportResult {
+  if (!plan.name.trim()) throw new Error('Name cannot be empty');
+  return db.transaction((tx) => {
+    const sms = getPending(tx, smsId);
+    const base = {
+      occurredAt: sms.receivedAt,
+      source: 'sms' as const,
+      merchantRaw: sms.merchantRaw,
+      smsId: sms.id,
+    };
+
+    if (plan.type === 'income') {
+      const id = tx
+        .insert(transactions)
+        .values({
+          ...base,
+          type: 'income',
+          amountFils: sms.amountFils,
+          incomeKind: plan.kind,
+          name: plan.name.trim(),
+        })
+        .returning({ id: transactions.id })
+        .get().id;
+      markImported(tx, sms.id);
+      return { remainderFils: 0, savedToGoalsFils: depositSalary(tx, id) };
+    }
+
+    const split = plan.allocations.length
+      ? planSplit(sms.amountFils, plan.allocations)
+      : { parts: [], remainder: sms.amountFils };
+    if (!split) throw new Error('Invalid split');
+    const labels = new Map(
+      tx
+        .select({ id: categories.id, label: categories.label })
+        .from(categories)
+        .all()
+        .map((c) => [c.id, c.label]),
+    );
+    for (const part of split.parts) {
+      tx.insert(transactions)
+        .values({
+          ...base,
+          type: 'expense',
+          amountFils: part.amountFils,
+          categoryId: part.categoryId,
+          source: 'split',
+          occurredAt: Date.now(),
+          name: `${plan.name.trim()} · ${labels.get(part.categoryId) ?? ''}`,
+        })
+        .run();
+    }
+    if (split.remainder > 0) {
+      tx.insert(transactions)
+        .values({
+          ...base,
+          type: 'expense',
+          amountFils: split.remainder,
+          categoryId: CASH_CATEGORY_ID,
+          name: plan.name.trim(),
+        })
+        .run();
+    }
+    markImported(tx, sms.id);
+    return { remainderFils: split.remainder, savedToGoalsFils: 0 };
   });
 }

@@ -4,12 +4,13 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 import { colors, radius } from '../theme';
 import { AppText } from './AppText';
 
-type Variant = 'primary' | 'dark' | 'danger' | 'soft';
+type Variant = 'primary' | 'dark' | 'danger' | 'dangerSolid' | 'soft';
 
 const VARIANTS: Record<Variant, { bg: string; ink: string }> = {
   primary: { bg: colors.brand, ink: colors.surface },
   dark: { bg: colors.ink, ink: colors.surface },
   danger: { bg: colors.dangerSoft, ink: colors.dangerInk },
+  dangerSolid: { bg: colors.danger, ink: colors.surface },
   soft: { bg: colors.chip, ink: colors.ink },
 };
 
@@ -42,7 +43,12 @@ export const Button = memo(function Button({
         style,
       ]}
     >
-      <AppText size={16} weight="600" color={disabled ? colors.surface : v.ink}>
+      <AppText
+        size={16}
+        weight="600"
+        color={disabled ? colors.surface : v.ink}
+        style={styles.label}
+      >
         {label}
       </AppText>
     </Pressable>
@@ -51,10 +57,13 @@ export const Button = memo(function Button({
 
 const styles = StyleSheet.create({
   button: {
-    height: 52,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.85 },
+  label: { textAlign: 'center' },
 });

@@ -1,5 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useLiveQuery } from '@/db/live';
 
 import { db } from '@/db/client';
 import { goals, type Goal } from '@/db/schema';

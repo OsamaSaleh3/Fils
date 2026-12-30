@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { formatFils, formatSignedFils, parseAmount } from '../money';
+import { acceptsAmountInput, formatFils, formatSignedFils, parseAmount } from '../money';
 
 describe('formatFils', () => {
   it.each([
@@ -36,5 +36,25 @@ describe('parseAmount', () => {
 
   it.each(['', 'abc', '1.2345', '-5', '1.2.3', '99999999'])('rejects %p', (text) => {
     expect(parseAmount(text)).toBeNull();
+  });
+});
+
+describe('acceptsAmountInput', () => {
+  it('accepts up to 3 decimal places while typing', () => {
+    for (const t of ['', '7', '7.', '7.6', '7.60', '7.602', '1,234.500', '17.602']) {
+      expect(acceptsAmountInput(t)).toBe(true);
+    }
+  });
+
+  it('refuses a fourth decimal digit anywhere, so the amount is never rounded', () => {
+    for (const t of ['7.9602', '7.6021', '0.0001', '1,234.5000']) {
+      expect(acceptsAmountInput(t)).toBe(false);
+    }
+  });
+
+  it('typing at the left of 7.602 keeps the decimal point', () => {
+    const typed = '1' + '7.602';
+    expect(acceptsAmountInput(typed)).toBe(true);
+    expect(parseAmount(typed)).toBe(17602);
   });
 });

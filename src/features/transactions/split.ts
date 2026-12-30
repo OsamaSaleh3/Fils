@@ -5,7 +5,11 @@ import { categories, transactions } from '@/db/schema';
 import { CASH_CATEGORY_ID } from '@/domain/categories';
 import { planCashSplit, type Allocation } from '@/domain/split';
 
-export function splitCash(entryIds: readonly number[], allocations: readonly Allocation[]): number {
+export function splitCash(
+  entryIds: readonly number[],
+  allocations: readonly Allocation[],
+  at: number = Date.now(),
+): number {
   return db.transaction((tx) => {
     const entries = tx
       .select()
@@ -39,7 +43,7 @@ export function splitCash(entryIds: readonly number[], allocations: readonly All
             amountFils: part.amountFils,
             categoryId: part.categoryId,
             name: `${cash.name} · ${labels.get(part.categoryId) ?? ''}`,
-            occurredAt: cash.occurredAt,
+            occurredAt: at,
             source: 'split',
             smsId: cash.smsId,
           })

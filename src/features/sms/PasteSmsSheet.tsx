@@ -94,7 +94,7 @@ export function PasteSmsSheet() {
 
       <View style={styles.result}>
         <AppText size={12} color={colors.muted}>
-          اللي فهمه البارسر
+          اللي فهمه التطبيق من الرسالة
         </AppText>
         <Row
           label="المبلغ"
